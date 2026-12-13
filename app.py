@@ -233,3 +233,494 @@ for station in dhm_stations:
             "Live observation integration is not yet verified."
         )
 
+# UPSTREAM-DOWNSTREAM FLOOD INTELLIGENCE
+
+st.markdown("---")
+st.header("🌊 Upstream–Downstream Flood Intelligence")
+
+st.write(
+    "Comparing modelled river discharge and rainfall "
+    "between Dhunche (upstream) and Betrawati (downstream)."
+)
+
+upstream = dhm_stations[2]
+downstream = dhm_stations[3]
+
+
+def fetch_station_discharge(station):
+
+    data = get_river_data(
+        station["latitude"],
+        station["longitude"]
+    )
+
+    if data and "daily" in data:
+        return data["daily"]
+
+    return None
+
+
+def fetch_station_rainfall(station):
+
+    data = get_rainfall_data(
+        station["latitude"],
+        station["longitude"]
+    )
+
+    if data and "hourly" in data:
+        return data["hourly"]
+
+    return None
+
+
+if st.button("Analyse Upstream–Downstream Conditions"):
+
+    with st.spinner("Analysing both monitoring locations..."):
+
+        up_river = fetch_station_discharge(upstream)
+        down_river = fetch_station_discharge(downstream)
+
+        up_rain = fetch_station_rainfall(upstream)
+        down_rain = fetch_station_rainfall(downstream)
+
+    if all([up_river, down_river, up_rain, down_rain]):
+
+        up_values = up_river.get("river_discharge", [])
+        down_values = down_river.get("river_discharge", [])
+
+        up_rain_values = up_rain.get("precipitation", [])
+        down_rain_values = down_rain.get("precipitation", [])
+
+        if up_values and down_values:
+
+            up_flow = up_values[0]
+            down_flow = down_values[0]
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.subheader("Upstream: Dhunche")
+                st.metric(
+                    "Modelled discharge",
+                    f"{up_flow} m³/s"
+                )
+
+                st.metric(
+                    "Next 24h rainfall",
+                    f"{sum(up_rain_values[:24]):.1f} mm"
+                )
+
+            with col2:
+                st.subheader("Downstream: Betrawati")
+                st.metric(
+                    "Modelled discharge",
+                    f"{down_flow} m³/s"
+                )
+
+                st.metric(
+                    "Next 24h rainfall",
+                    f"{sum(down_rain_values[:24]):.1f} mm"
+                )
+
+            st.markdown("---")
+            st.subheader("Discharge Comparison")
+
+            comparison = pd.DataFrame({
+                "Location": ["Dhunche", "Betrawati"],
+                "Modelled discharge (m³/s)": [
+                    up_flow,
+                    down_flow
+                ]
+            })
+
+            st.bar_chart(
+                comparison.set_index("Location")
+            )
+
+            if len(up_values) > 1 and len(down_values) > 1:
+
+                up_change = up_values[1] - up_values[0]
+                down_change = down_values[1] - down_values[0]
+
+                st.subheader("Trend Analysis")
+
+                st.write(
+                    f"Dhunche next-day discharge change: "
+                    f"{up_change:.2f} m³/s"
+                )
+
+                st.write(
+                    f"Betrawati next-day discharge change: "
+                    f"{down_change:.2f} m³/s"
+                )
+
+                if up_change > 0 and down_change > 0:
+                    st.warning(
+                        "Both modelled locations show an increasing "
+                        "discharge trend. Further monitoring is advised."
+                    )
+
+                elif up_change > 0:
+                    st.warning(
+                        "Upstream modelled discharge is increasing. "
+                        "Monitor downstream conditions."
+                    )
+
+                else:
+                    st.success(
+                        "No simultaneous increasing discharge trend "
+                        "is indicated by these modelled values."
+                    )
+
+            st.caption(
+                "Prototype analysis only. Open-Meteo values are "
+                "modelled estimates, not verified DHM gauge readings. "
+                "This is not an official flood warning."
+            )
+
+        else:
+            st.warning("Insufficient river data for comparison.")
+
+    else:
+        st.error(
+            "Some data sources are unavailable. "
+            "Please try again later."
+        )
+
+# FLOOD SIGNAL ASSESSMENT ENGINE
+
+st.markdown("---")
+st.header("🚨 Flood Signal Assessment")
+
+st.write(
+    "Analyses forecast rainfall and modelled river discharge "
+    "to identify potential flood-related warning signals."
+)
+
+if st.button("Run Flood Signal Assessment"):
+
+    with st.spinner("Analysing rainfall and river conditions..."):
+
+        stations = {
+            "Upstream - Dhunche": (28.098163, 85.318589),
+            "Downstream - Betrawati": (27.97009, 85.18295)
+        }
+
+        results = []
+
+        for name, (lat, lon) in stations.items():
+
+            river = get_river_data(lat, lon)
+            rain = get_rainfall_data(lat, lon)
+
+            if not river or not rain:
+                results.append({
+                    "Station": name,
+                    "Status": "Insufficient Data"
+                })
+                continue
+
+            discharge = river.get("daily", {}).get(
+                "river_discharge", []
+            )
+
+            rainfall = rain.get("hourly", {}).get(
+                "precipitation", []
+            )
+
+            if len(discharge) < 2 or not rainfall:
+                results.append({
+                    "Station": name,
+                    "Status": "Insufficient Data"
+                })
+                continue
+
+            current_flow = discharge[0]
+            next_flow = discharge[1]
+
+            next_24h_rain = sum(
+                value for value in rainfall[:24]
+                if value is not None
+            )
+
+            if current_flow is None or next_flow is None:
+                results.append({
+                    "Station": name,
+                    "Status": "Insufficient Data"
+                })
+                continue
+
+            if current_flow > 0:
+                flow_change = (
+                    (next_flow - current_flow)
+                    / current_flow
+                ) * 100
+            else:
+                flow_change = 0
+
+            signals = []
+
+            # Demonstration thresholds only
+            if next_24h_rain >= 50:
+                signals.append("High forecast rainfall")
+
+            if flow_change >= 20:
+                signals.append("Rising modelled discharge")
+
+            if len(signals) == 2:
+                status = "HIGH SIGNAL"
+            elif len(signals) == 1:
+                status = "MODERATE SIGNAL"
+            else:
+                status = "LOW SIGNAL"
+
+            results.append({
+                "Station": name,
+                "24h Rainfall (mm)": round(next_24h_rain, 1),
+                "Discharge Change (%)": round(flow_change, 1),
+                "Status": status,
+                "Detected Signals": ", ".join(signals) or "None"
+            })
+
+    result_df = pd.DataFrame(results)
+
+    st.subheader("Assessment Results")
+    st.dataframe(result_df, use_container_width=True)
+
+    for result in results:
+
+        if result["Status"] == "HIGH SIGNAL":
+            st.error(
+                f"{result['Station']}: HIGH SIGNAL"
+            )
+
+        elif result["Status"] == "MODERATE SIGNAL":
+            st.warning(
+                f"{result['Station']}: MODERATE SIGNAL"
+            )
+
+        elif result["Status"] == "LOW SIGNAL":
+            st.success(
+                f"{result['Station']}: LOW SIGNAL"
+            )
+
+        else:
+            st.info(
+                f"{result['Station']}: Insufficient data"
+            )
+
+    st.caption(
+        "Prototype screening only. Thresholds are illustrative, "
+        "not calibrated flood-warning thresholds. "
+        "Data are modelled forecasts, not verified DHM observations. "
+        "This is not an official flood warning."
+    )
+
+# DATA CONFIDENCE SYSTEM
+
+st.markdown("---")
+st.header("📡 Data Availability & Confidence")
+
+st.write(
+    "Checks whether rainfall and river-discharge inputs "
+    "are available for both monitoring stations."
+)
+
+if st.button("Check Data Availability"):
+
+    stations = {
+        "Upstream - Dhunche": (28.098163, 85.318589),
+        "Downstream - Betrawati": (27.97009, 85.18295)
+    }
+
+    confidence_results = []
+
+    for name, (lat, lon) in stations.items():
+
+        river = get_river_data(lat, lon)
+        rain = get_rainfall_data(lat, lon)
+
+        river_ok = bool(
+            river
+            and river.get("daily", {}).get("river_discharge")
+            and any(
+                x is not None
+                for x in river["daily"]["river_discharge"]
+            )
+        )
+
+        rain_ok = bool(
+            rain
+            and rain.get("hourly", {}).get("precipitation")
+            and any(
+                x is not None
+                for x in rain["hourly"]["precipitation"]
+            )
+        )
+
+        available = int(river_ok) + int(rain_ok)
+
+        if available == 2:
+            status = "Both inputs available"
+            confidence = "HIGH DATA AVAILABILITY"
+
+        elif available == 1:
+            status = "One input missing"
+            confidence = "PARTIAL DATA"
+
+        else:
+            status = "Both inputs unavailable"
+            confidence = "INSUFFICIENT DATA"
+
+        confidence_results.append({
+            "Monitoring Station": name,
+            "River Data": "Available" if river_ok else "Missing",
+            "Rainfall Data": "Available" if rain_ok else "Missing",
+            "Data Status": status,
+            "Availability": confidence
+        })
+
+    confidence_df = pd.DataFrame(confidence_results)
+
+    st.dataframe(
+        confidence_df,
+        use_container_width=True
+    )
+
+    st.info(
+        "Data availability is not the same as prediction accuracy. "
+        "These are modelled API inputs, not verified local gauge readings."
+    )
+
+# FLOOD IMPACT INTELLIGENCE
+
+st.markdown("---")
+st.header("🌍 Flood Impact Intelligence")
+
+st.write(
+    "Explore potentially exposed settlements, roads and "
+    "critical infrastructure along the Rasuwa–Trishuli corridor."
+)
+
+impact_assets = [
+    {
+        "Location": "Syabrubesi",
+        "Asset Type": "Settlement",
+        "Monitoring Area": "Upstream",
+        "Importance": "High"
+    },
+    {
+        "Location": "Dhunche",
+        "Asset Type": "Settlement",
+        "Monitoring Area": "Upstream",
+        "Importance": "High"
+    },
+    {
+        "Location": "Betrawati",
+        "Asset Type": "Settlement",
+        "Monitoring Area": "Downstream",
+        "Importance": "High"
+    },
+    {
+        "Location": "Trishuli–Dhunche Road",
+        "Asset Type": "Road",
+        "Monitoring Area": "Upstream",
+        "Importance": "High"
+    },
+    {
+        "Location": "Pasang Lhamu Highway",
+        "Asset Type": "Road",
+        "Monitoring Area": "Corridor",
+        "Importance": "High"
+    },
+    {
+        "Location": "Trishuli River Crossing",
+        "Asset Type": "Infrastructure",
+        "Monitoring Area": "Downstream",
+        "Importance": "High"
+    }
+]
+
+impact_df = pd.DataFrame(impact_assets)
+
+selected_area = st.selectbox(
+    "Select monitoring area",
+    ["All Areas", "Upstream", "Downstream", "Corridor"]
+)
+
+if selected_area != "All Areas":
+    filtered_assets = impact_df[
+        (impact_df["Monitoring Area"] == selected_area) |
+        (impact_df["Monitoring Area"] == "Corridor")
+    ]
+else:
+    filtered_assets = impact_df
+
+st.subheader("Potentially Exposed Assets")
+
+st.dataframe(
+    filtered_assets,
+    use_container_width=True
+)
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    st.metric("Listed Locations", len(filtered_assets))
+
+with col2:
+    st.metric(
+        "Settlements",
+        len(filtered_assets[
+            filtered_assets["Asset Type"] == "Settlement"
+        ])
+    )
+
+with col3:
+    st.metric(
+        "Roads",
+        len(filtered_assets[
+            filtered_assets["Asset Type"] == "Road"
+        ])
+    )
+
+st.info(
+    "Demonstration asset inventory only. "
+    "These locations are not confirmed to be inside flood inundation zones. "
+    "Actual exposure requires verified GIS flood maps and local infrastructure data."
+)
+
+# GEOGRAPHIC IMPACT MAP
+
+st.markdown("---")
+st.header("🗺️ Rasuwa–Trishuli Monitoring Map")
+
+map_data = pd.DataFrame({
+    "Location": [
+        "Syabrubesi",
+        "Dhunche",
+        "Betrawati"
+    ],
+    "lat": [
+        28.1667,
+        28.098163,
+        27.97009
+    ],
+    "lon": [
+        85.3333,
+        85.318589,
+        85.18295
+    ]
+})
+
+st.map(
+    map_data,
+    latitude="lat",
+    longitude="lon",
+    size=100
+)
+
+st.caption(
+    "Illustrative monitoring locations. "
+    "Map markers do not represent verified flood boundaries."
+)
