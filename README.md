@@ -3,6 +3,7 @@ AI-assisted flood early warning and risk intelligence system for Nepal.
 ---
 
 ## Team Information
+**Team Name:** Newton
 
 **Team Number:** [16]
 
@@ -17,7 +18,7 @@ AI-assisted flood early warning and risk intelligence system for Nepal.
 
 ### Project
 
-**Project Name:** Nepal FloodGuard
+**Project Name:** Nepal Flood Guard
 
 **Theme:** AI for Climate Change
 
