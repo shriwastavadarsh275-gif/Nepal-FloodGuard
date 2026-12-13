@@ -10,9 +10,134 @@ st.set_page_config(
     layout="wide"
 )
 
-# HEADER
-st.title("🌊 NEPAL FLOODGUARD")
-st.subheader("AI-Assisted Flood Early Warning System")
+# ================= CUSTOM UI DESIGN =================
+
+st.markdown("""
+<style>
+
+/* Main background */
+.stApp {
+    background: linear-gradient(135deg, #071827 0%, #0B2538 55%, #102F40 100%);
+    color: #EAF6FF;
+}
+
+/* Main content spacing */
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1450px;
+}
+
+/* Main headings */
+h1, h2, h3 {
+    color: #EAF6FF !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.5px;
+}
+
+/* Paragraphs */
+p, label, span {
+    color: #D5E7F2;
+}
+
+/* Sidebar */
+section[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #071522, #102C40);
+    border-right: 1px solid #1D5267;
+}
+
+/* Buttons */
+.stButton > button {
+    background: linear-gradient(90deg, #00A6A6, #00C9A7);
+    color: #041A25 !important;
+    border: none;
+    border-radius: 10px;
+    padding: 0.65rem 1.2rem;
+    font-weight: 700;
+    transition: 0.25s;
+}
+
+.stButton > button:hover {
+    background: linear-gradient(90deg, #00D4C0, #53E6C2);
+    transform: translateY(-2px);
+}
+
+/* Metric cards */
+[data-testid="stMetric"] {
+    background: linear-gradient(145deg, #12364B, #0D293B);
+    border: 1px solid #236078;
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 5px 18px rgba(0,0,0,0.2);
+}
+
+/* Data tables */
+[data-testid="stDataFrame"] {
+    border: 1px solid #24546B;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* Expanders */
+[data-testid="stExpander"] {
+    background: #102D40;
+    border: 1px solid #24546B;
+    border-radius: 12px;
+}
+
+/* Input boxes */
+.stSelectbox div[data-baseweb="select"] {
+    background-color: #12364B;
+    border-radius: 9px;
+}
+
+/* Horizontal separators */
+hr {
+    border-color: #24546B;
+}
+
+/* Info and success boxes */
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+/* Links */
+a {
+    color: #39D9D0 !important;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+# ====================================================
+
+# PROFESSIONAL HERO SECTION
+
+col1, col2 = st.columns([1.2, 1])
+
+with col1:
+    st.markdown("""
+    <h1 style="font-size:42px; color:#EAF6FF;">
+    🌊 NEPAL FLOODGUARD
+    </h1>
+    <h3 style="color:#36D6C5;">
+    Intelligent Flood Monitoring & Early Warning
+    </h3>
+    <p style="font-size:17px; color:#C5D8E5;">
+    Monitoring upstream and downstream river conditions
+    across the Rasuwa–Trishuli corridor.
+    </p>
+    """, unsafe_allow_html=True)
+
+    st.markdown("### 🇳🇵 Protecting Communities Through Data")
+
+with col2:
+    st.image(
+        "https://commons.wikimedia.org/wiki/Special:FilePath/Trisuli_River_in_Rasuwa.JPG",
+        caption="Trishuli River, Rasuwa, Nepal",
+        use_container_width=True
+    )
+
 st.markdown("---")
 
 st.info(
@@ -58,6 +183,191 @@ locations = {
 }
 
 latitude, longitude = locations[location]
+
+# ================= MAIN DASHBOARD =================
+
+st.markdown("---")
+st.header("📊 FloodGuard Monitoring Dashboard")
+
+st.caption(
+    "An overview of the Rasuwa–Trishuli flood monitoring system."
+)
+
+# Overview metrics
+c1, c2, c3, c4 = st.columns(4)
+
+with c1:
+    st.metric(
+        label="Monitoring Corridor",
+        value="Rasuwa–Trishuli"
+    )
+
+with c2:
+    st.metric(
+        label="Primary Stations",
+        value="02",
+        help="Dhunche (upstream) and Betrawati (downstream)"
+    )
+
+with c3:
+    st.metric(
+        label="Data Sources",
+        value="02",
+        help="Open-Meteo Weather API and Flood API"
+    )
+
+with c4:
+    st.metric(
+        label="Monitoring Areas",
+        value="03",
+        help="Rasuwa, Trishuli and Nuwakot"
+    )
+
+# ==========================================
+# STEP 2: LIVE DATA INTEGRATION
+# ==========================================
+
+st.markdown("---")
+st.header("🌦️ Live Environmental Conditions")
+
+dashboard_coords = {
+    "Rasuwa": (28.1667, 85.3333),
+    "Trishuli": (27.9167, 85.3167),
+    "Nuwakot": (27.9167, 85.1667)
+}
+
+lat, lon = dashboard_coords[location]
+
+@st.cache_data(ttl=900)
+def fetch_dashboard_data(lat, lon):
+
+    rainfall_url = "https://api.open-meteo.com/v1/forecast"
+
+    rainfall_params = {
+        "latitude": lat,
+        "longitude": lon,
+        "hourly": "precipitation",
+        "forecast_days": 2,
+        "timezone": "Asia/Kathmandu"
+    }
+
+    river_url = "https://flood-api.open-meteo.com/v1/flood"
+
+    river_params = {
+        "latitude": lat,
+        "longitude": lon,
+        "daily": "river_discharge",
+        "forecast_days": 7
+    }
+
+    rainfall_response = requests.get(
+        rainfall_url, params=rainfall_params, timeout=20
+    )
+
+    river_response = requests.get(
+        river_url, params=river_params, timeout=20
+    )
+
+    rainfall_response.raise_for_status()
+    river_response.raise_for_status()
+
+    return rainfall_response.json(), river_response.json()
+
+
+try:
+
+    with st.spinner("Fetching live forecast data..."):
+
+        rain_live, river_live = fetch_dashboard_data(lat, lon)
+
+    rainfall_values = rain_live["hourly"]["precipitation"][:24]
+
+    next_24h_rain = sum(
+        value for value in rainfall_values if value is not None
+    )
+
+    discharge_values = river_live["daily"]["river_discharge"]
+
+    next_discharge = discharge_values[0]
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric(
+            "Next 24h Rainfall",
+            f"{next_24h_rain:.1f} mm"
+        )
+
+    with col2:
+        if next_discharge is not None:
+            st.metric(
+                "Modelled River Discharge",
+                f"{next_discharge:.2f} m³/s"
+            )
+        else:
+            st.metric("Modelled River Discharge", "Unavailable")
+
+    with col3:
+        st.metric(
+            "Forecast Coverage",
+            "7 Days"
+        )
+
+    st.success("Forecast data retrieved successfully.")
+
+    st.caption(
+        "Sources: Open-Meteo Weather API and Flood API. "
+        "These are modelled estimates, not verified DHM gauge readings "
+        "or official flood warnings."
+    )
+
+except Exception as error:
+
+    st.warning(
+        "Live forecast data is temporarily unavailable. "
+        "Please try again later."
+    )
+
+    st.caption(f"Technical detail: {error}")
+
+st.markdown("### 🛰️ System Modules")
+
+m1, m2 = st.columns(2)
+
+with m1:
+    st.info(
+        "**🌧️ Rainfall Intelligence**\n\n"
+        "Retrieves forecast precipitation data "
+        "for the selected monitoring location."
+    )
+
+    st.info(
+        "**🌊 River Intelligence**\n\n"
+        "Retrieves modelled river-discharge estimates "
+        "through the Open-Meteo Flood API."
+    )
+
+with m2:
+    st.info(
+        "**🚨 Flood Signal Assessment**\n\n"
+        "Screens rainfall and discharge trends "
+        "for potential flood-related signals."
+    )
+
+    st.info(
+        "**🌍 Flood Impact Intelligence**\n\n"
+        "Displays potentially important settlements, "
+        "roads and infrastructure in the corridor."
+    )
+
+st.caption(
+    "Prototype dashboard. Modelled data and screening results "
+    "are not official flood warnings."
+)
+
+st.markdown("---")
+
+# ==================================================
 
 st.header(f"River Monitoring: {location}")
 
