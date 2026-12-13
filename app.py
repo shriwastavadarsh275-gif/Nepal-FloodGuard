@@ -1034,3 +1034,357 @@ st.caption(
     "Illustrative monitoring locations. "
     "Map markers do not represent verified flood boundaries."
 )
+
+# ==========================================
+# STEP 3: INTELLIGENT FLOOD RISK ASSESSMENT
+# ==========================================
+
+st.markdown("---")
+st.header("🚨 Intelligent Flood Risk Assessment")
+
+st.write(
+    "Analyses forecast rainfall and modelled river discharge "
+    "to identify potential flood-related signals."
+)
+
+risk_locations = {
+    "Rasuwa": (28.1667, 85.3333),
+    "Trishuli": (27.9167, 85.3167),
+    "Nuwakot": (27.9167, 85.1667)
+}
+
+if st.button("Run Flood Risk Assessment"):
+
+    lat, lon = risk_locations[location]
+
+    try:
+        # Fetch rainfall forecast
+        rain_response = requests.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": lat,
+                "longitude": lon,
+                "hourly": "precipitation",
+                "forecast_days": 2,
+                "timezone": "Asia/Kathmandu"
+            },
+            timeout=20
+        )
+
+        rain_response.raise_for_status()
+        rain_data = rain_response.json()
+
+        # Fetch river discharge forecast
+        river_response = requests.get(
+            "https://flood-api.open-meteo.com/v1/flood",
+            params={
+                "latitude": lat,
+                "longitude": lon,
+                "daily": "river_discharge",
+                "forecast_days": 7
+            },
+            timeout=20
+        )
+
+        river_response.raise_for_status()
+        river_data = river_response.json()
+
+        rainfall_values = (
+            rain_data.get("hourly", {}).get("precipitation", [])
+        )
+
+        discharge_values = (
+            river_data.get("daily", {}).get("river_discharge", [])
+        )
+
+        if not rainfall_values or len(discharge_values) < 2:
+            st.warning("Insufficient forecast data for assessment.")
+
+        else:
+            # Next 24-hour rainfall
+            rainfall_24h = sum(
+                value for value in rainfall_values[:24]
+                if value is not None
+            )
+
+            # Compare first two daily discharge estimates
+            current_discharge = discharge_values[0]
+            next_discharge = discharge_values[1]
+
+            if current_discharge is not None and next_discharge is not None:
+
+                if current_discharge > 0:
+                    discharge_change = (
+                        (next_discharge - current_discharge)
+                        / current_discharge
+                    ) * 100
+                else:
+                    discharge_change = None
+
+                # Illustrative screening thresholds
+                risk_score = 0
+
+                if rainfall_24h >= 100:
+                    risk_score += 2
+                elif rainfall_24h >= 50:
+                    risk_score += 1
+
+                if discharge_change is not None:
+                    if discharge_change >= 50:
+                        risk_score += 2
+                    elif discharge_change >= 20:
+                        risk_score += 1
+
+                if risk_score >= 3:
+                    risk_status = "HIGH SIGNAL"
+                elif risk_score >= 1:
+                    risk_status = "MODERATE SIGNAL"
+                else:
+                    risk_status = "LOW SIGNAL"
+
+                st.session_state["floodguard_risk_status"] = risk_status     
+
+                # Display results
+                st.subheader("Assessment Results")
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric(
+                    "Next 24h Rainfall",
+                    f"{rainfall_24h:.1f} mm"
+                )
+
+                col2.metric(
+                    "Current Modelled Discharge",
+                    f"{current_discharge:.2f} m³/s"
+                )
+
+                if discharge_change is not None:
+                    col3.metric(
+                        "Discharge Change",
+                        f"{discharge_change:+.1f}%"
+                    )
+                else:
+                    col3.metric(
+                        "Discharge Change",
+                        "Unavailable"
+                    )
+
+                if risk_status == "HIGH SIGNAL":
+                    st.error(f"🚨 {risk_status}")
+
+                elif risk_status == "MODERATE SIGNAL":
+                    st.warning(f"⚠️ {risk_status}")
+
+                else:
+                    st.success(f"✅ {risk_status}")
+
+                st.write("### Why was this signal generated?")
+
+                st.write(
+                    f"- Rainfall forecast: {rainfall_24h:.1f} mm"
+                )
+
+                if discharge_change is not None:
+                    st.write(
+                        f"- Modelled discharge change: "
+                        f"{discharge_change:+.1f}%"
+                    )
+                else:
+                    st.write("- Discharge trend: unavailable")
+
+                st.info(
+                    "This is an experimental rule-based screening "
+                    "prototype. Thresholds are illustrative, not "
+                    "scientifically calibrated flood-warning levels. "
+                    "Modelled data is not an official DHM warning."
+                )
+
+            else:
+                st.warning("River discharge values are incomplete.")
+
+    except requests.RequestException as error:
+        st.error(f"Could not complete assessment: {error}")
+
+
+# ==========================================
+# STEP 4: COMMUNITY ALERT & PREPAREDNESS
+# ==========================================
+
+st.markdown("---")
+
+st.header("📢 Community Alert & Preparedness")
+
+st.write(
+    "Practical preparedness guidance for communities "
+    "along the Rasuwa–Trishuli monitoring corridor."
+)
+
+current_risk = st.session_state.get(
+    "floodguard_risk_status",
+    "NOT ASSESSED"
+)
+
+st.subheader("Current Assessment Status")
+
+if current_risk == "HIGH SIGNAL":
+
+    st.error("🚨 HIGH SIGNAL — Increased preparedness recommended.")
+
+    st.markdown("""
+    **Recommended precautions:**
+
+    - Follow official DHM flood warnings.
+    - Avoid riverbanks and flood-prone areas.
+    - Keep important documents and medicines ready.
+    - Prepare an emergency evacuation plan.
+    - Move to safer ground if instructed by authorities.
+    """)
+
+elif current_risk == "MODERATE SIGNAL":
+
+    st.warning("⚠️ MODERATE SIGNAL — Stay alert.")
+
+    st.markdown("""
+    **Recommended precautions:**
+
+    - Monitor official weather and flood updates.
+    - Avoid unnecessary travel near rivers.
+    - Keep emergency supplies ready.
+    - Inform family members about possible risks.
+    - Watch for sudden changes in river conditions.
+    """)
+
+elif current_risk == "LOW SIGNAL":
+
+    st.success("✅ LOW SIGNAL — Continue monitoring.")
+
+    st.markdown("""
+    **Recommended precautions:**
+
+    - Continue monitoring weather conditions.
+    - Keep emergency contact information accessible.
+    - Stay informed about official warnings.
+    - Remember that low signal does not mean zero risk.
+    """)
+
+else:
+
+    st.info(
+        "Run Flood Risk Assessment first to generate "
+        "a preliminary preparedness status."
+    )
+
+st.markdown("---")
+
+st.subheader("🏘️ Community Monitoring Areas")
+
+community_data = pd.DataFrame({
+    "Community": [
+        "Syabrubesi",
+        "Dhunche",
+        "Betrawati"
+    ],
+    "Monitoring Zone": [
+        "Upstream",
+        "Upstream",
+        "Downstream"
+    ],
+    "Preparedness Focus": [
+        "Riverbank awareness",
+        "Rainfall and river monitoring",
+        "Downstream flood awareness"
+    ]
+})
+
+st.dataframe(
+    community_data,
+    use_container_width=True,
+    hide_index=True
+)
+
+st.markdown("---")
+
+st.subheader("🇳🇵 Official Information")
+
+st.write(
+    "Always verify flood warnings and safety instructions "
+    "through Nepal's Department of Hydrology and Meteorology."
+)
+
+st.link_button(
+    "Open Official DHM Website",
+    "https://dhm.gov.np/"
+)
+
+st.caption(
+    "Nepal FloodGuard provides experimental preparedness "
+    "guidance. It does not issue official evacuation orders "
+    "or replace government emergency warnings."
+)
+
+# COMMUNITY EMERGENCY PREPAREDNESS
+
+st.markdown("---")
+
+st.header("🛡️ Community Emergency Preparedness")
+
+st.write(
+    "Practical safety guidance for communities "
+    "along the Rasuwa–Trishuli corridor."
+)
+
+tab1, tab2, tab3 = st.tabs([
+    "🌧️ Before a Flood",
+    "🚨 During a Flood",
+    "🏠 After a Flood"
+])
+
+with tab1:
+    st.subheader("Prepare in Advance")
+
+    st.checkbox("Prepare an emergency bag with essential supplies.")
+    st.checkbox("Keep drinking water and dry food ready.")
+    st.checkbox("Charge mobile phones and power banks.")
+    st.checkbox("Identify a safe higher-ground location.")
+    st.checkbox("Keep important documents in waterproof bags.")
+
+with tab2:
+    st.subheader("Stay Safe During a Flood")
+
+    st.warning("Never enter floodwater or attempt to cross a flooded river.")
+
+    st.checkbox("Move to higher ground when instructed by authorities.")
+    st.checkbox("Stay away from riverbanks and bridges.")
+    st.checkbox("Follow official government warnings.")
+    st.checkbox("Help children, elderly people and people with disabilities.")
+    st.checkbox("Avoid touching electrical equipment in flooded areas.")
+
+with tab3:
+    st.subheader("After a Flood")
+
+    st.checkbox("Return home only when authorities say it is safe.")
+    st.checkbox("Avoid damaged bridges and roads.")
+    st.checkbox("Do not drink untreated floodwater.")
+    st.checkbox("Stay away from fallen electrical wires.")
+    st.checkbox("Report damaged infrastructure to local authorities.")
+
+st.markdown("---")
+
+st.subheader("📢 Official Emergency Information")
+
+st.write(
+    "For verified weather forecasts, flood bulletins "
+    "and official warnings, consult Nepal's Department "
+    "of Hydrology and Meteorology."
+)
+
+st.link_button(
+    "Visit Official DHM Website",
+    "https://dhm.gov.np/"
+)
+
+st.caption(
+    "Nepal FloodGuard provides experimental preparedness "
+    "guidance. Always follow official emergency instructions."
+)
