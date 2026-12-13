@@ -1,0 +1,22 @@
+NEPAL QUAKE DEMO: how to start (no internet, no installs, no pip)
+
+Needs only Python 3.10 or newer (check with:  python --version   or   py --version)
+
+1. Unzip the file. You get a folder called "quake".
+2. EASIEST: open the "quake" folder and
+     Windows : double-click  run_demo.bat
+     Mac/Linux: run  ./run_demo.sh   (or: sh run_demo.sh)
+   Your browser opens the map. A black window prints every step; leave it open.
+3. Or by hand. You MUST be inside the "quake" folder (the one that contains the "nepal_quake" folder):
+     cd quake
+     python -m nepal_quake demo          (Windows: py -m nepal_quake demo)
+
+Using it: click "Gorkha 2015", or click anywhere on the map to drop a what-if earthquake.
+Stop it with Ctrl+C (or close the black window).
+
+If something goes wrong:
+  "No module named nepal_quake"  -> you are in the wrong folder. cd into "quake" (see step 3).
+  "python is not recognized" / "command not found" -> try  py  or  python3 ; or install Python (tick "Add Python to PATH").
+  "port is already in use"       -> python -m nepal_quake demo --port 8001
+  Browser did not open           -> open http://127.0.0.1:8000/ yourself.
+  Map is grey with no background -> normal without internet; the lakes, quakes and lines still work.

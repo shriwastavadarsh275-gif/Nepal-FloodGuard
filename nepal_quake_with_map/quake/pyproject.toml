@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nepal-quake"
+version = "0.4.0"
+description = "Nepal earthquake monitor with shaking screening for the 47 ICIMOD/UNDP potentially dangerous glacial lakes"
+readme = "nepal_quake/README.md"
+requires-python = ">=3.10"
+dependencies = []            # standard library only
+
+[project.scripts]
+nepal-quake = "nepal_quake.__main__:main"
+
+[tool.setuptools]
+packages = ["nepal_quake"]
+
+[tool.setuptools.package-data]
+nepal_quake = ["data/*.csv", "static/*", "static/images/*"]
