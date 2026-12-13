@@ -22,3 +22,5 @@ AI-assisted flood early warning and risk intelligence system for Nepal.
 **Theme:** AI for Climate Change
 
 **Problem Focus:** Flood Risk Intelligence and Early Warning in Nepal.
+
+**AI's used:** Gemini, Claude, ChatGPT Classic
