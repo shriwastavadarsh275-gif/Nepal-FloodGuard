@@ -9,7 +9,7 @@ AI-assisted flood early warning and risk intelligence system for Nepal.
 ### Team Members
 
 | S.N. | Member Name |
-|---|---|---|
+|---|---|
 | 1 | Adarsh Shrivastav |
 | 2 | Roshik Poudel |
 | 3 | Nischal Bhandari  |
